@@ -1,24 +1,24 @@
 pipeline{
     agent any
     tools{
-        jdk 'jdk17'
-        nodejs 'node23'
+        jdk 'jdk17'       // jdk17 is the name of the JDK installation configured in Jenkins
+        nodejs 'node23'   // node23 is the name of the NodeJS installation configured in Jenkins
     }
     environment {
-        SCANNER_HOME=tool 'sonar-scanner'
+        SCANNER_HOME=tool 'sonar-scanner' // sonar-scanner is the name of the SonarQube Scanner installation configured in Jenkins
     }
     stages {
-        stage('clean workspace'){
+        stage('clean workspace'){        // stage to clean the workspace before starting the build
             steps{
                 cleanWs()
             }
         }
-        stage('Checkout from Git'){
+        stage('Checkout from Git'){     // stage to checkout the code from Git repository  
             steps{
-                git 'https://github.com/KastroVKiran/DevOps-Project-Swiggy.git'
+                git 'https://github.com/vignesh1842/DevOps-Project-Swiggy-.git'
             }
         }
-        stage("Sonarqube Analysis "){
+        stage("Sonarqube Analysis "){    // stage to perform SonarQube analysis on the code
             steps{
                 withSonarQubeEnv('sonar-server') {
                     sh ''' $SCANNER_HOME/bin/sonar-scanner -Dsonar.projectName=Swiggy \
@@ -26,48 +26,48 @@ pipeline{
                 }
             }
         }
-        stage("quality gate"){
+        stage("quality gate"){      // stage to check the quality gate status of the SonarQube analysis
            steps {
                 script {
                     waitForQualityGate abortPipeline: false, credentialsId: 'Sonar-token' 
                 }
             } 
         }
-        stage('Install Dependencies') {
+        stage('Install Dependencies') {         // stage to install the dependencies of the project using npm for NodeJS projects
             steps {
                 sh "npm install"
             }
         }
-        stage('OWASP FS SCAN') {
+        stage('OWASP FS SCAN') {               // stage to perform OWASP Dependency Check for file system scan to identify vulnerabilities in the dependencies generating a report in XML format
             steps {
                 dependencyCheck additionalArguments: '--scan ./ --disableYarnAudit --disableNodeAudit', odcInstallation: 'DP-Check'
                 dependencyCheckPublisher pattern: '**/dependency-check-report.xml'
             }
         }
-        stage('TRIVY FS SCAN') {
+        stage('TRIVY FS SCAN') {                // stage to perform Trivy file system scan to identify vulnerabilities in the dependencies generating a report in text format trivyfs.txt
             steps {
                 sh "trivy fs . > trivyfs.txt"
             }
         }
-        stage("Docker Build & Push"){
+        stage("Docker Build & Push"){                                 // stage to build the Docker image of the application and push it to Docker Hub using the credentials configured in Jenkins
             steps{
                 script{
-                   withDockerRegistry(credentialsId: 'docker-creds', toolName: 'docker'){   
-                       sh "docker build -t swiggy ."
-                       sh "docker tag swiggy kastrov/swiggy:latest "
-                       sh "docker push kastrov/swiggy:latest "
+                   withDockerRegistry(credentialsId: 'docker-creds', toolName: 'docker'){   // docker-creds is the name of the Docker Hub credentials configured in Jenkins and docker is the name of the Docker installation configured in Jenkins  
+                       sh "docker build -t swiggy ."                  // build the Docker image with the name swiggy
+                       sh "docker tag swiggy kastrov/swiggy:latest "  // tag the Docker image with the name kastrov/swiggy:latest for pushing to Docker Hub
+                       sh "docker push kastrov/swiggy:latest "        // push the Docker image to Docker Hub
                     }
                 }
             }
         }
-        stage("TRIVY"){
+        stage("TRIVY"){                   // stage to perform Trivy image scan to identify vulnerabilities in the Docker image generating a report in text format trivy.txt
             steps{
-                sh "trivy image kastrov/swiggy:latest > trivy.txt" 
+                sh "trivy image kastrov/swiggy:latest > trivy.txt"       // scan the Docker image with the name kastrov/swiggy:latest and save the report in trivy.txt
             }
         }
-        stage('Deploy to container'){
+        stage('Deploy to container'){    // stage to deploy the Docker container of the application using the Docker image built in the previous stage  
             steps{
-                sh 'docker run -d --name swiggy -p 3000:3000 kastrov/swiggy:latest'
+                sh 'docker run -d --name swiggy -p 3000:3000 kastrov/swiggy:latest'  // run the Docker container with the name swiggy and map the port 3000 of the container to port 3000 of the host machine using the Docker image kastrov/swiggy:latest
             }
         }
     }
